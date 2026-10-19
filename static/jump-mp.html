@@ -41,35 +41,58 @@ h1{font-size:19px;font-weight:600;margin-bottom:8px}
 (function(){
 var q=(location.search||"").replace(/^\?/,"");
 var d=document,card=d.getElementById("card"),msg=d.getElementById("msg"),btn=d.getElementById("btn"),tip=d.getElementById("tip");
-function reject(message){
-  card.className="box err";
-  msg.textContent=message;
-  btn.style.display="none";
-  tip.textContent="安全保护已生效，未执行唤醒";
-}
+var pickupTarget="weixin://dl/business/?appid=wx547c3e01e5c36eae&path=pages/pickup/pickup";
 function clearAddress(){
   if(history.replaceState){try{history.replaceState(null,"",location.pathname)}catch(e){}}
 }
+function navigate(target){
+  clearAddress();
+  btn.href=target;
+  btn.onclick=function(event){
+    if(event&&event.preventDefault)event.preventDefault();
+    location.href=target;
+  };
+  try{location.href=target}catch(e){}
+}
+function fallbackToPickup(){
+  card.className="box";
+  msg.textContent="正在打开取件页...";
+  btn.style.display="";
+  tip.textContent="若未自动跳转，请点击上方按钮";
+  navigate(pickupTarget);
+}
 if(new Blob([q]).size>800){
-  reject("参数过长（超过800字节熔断）");
+  fallbackToPickup();
   return;
 }
-var equal=q.indexOf("=");
-var key=equal<0?"":q.slice(0,equal);
-var value=equal<0?"":q.slice(equal+1);
 var tokenPattern=/^DLE1\.[A-Za-z0-9_-]{1,32}\.[0-9a-z]{1,10}\.[A-Za-z0-9_-]+$/;
-if(!q||q.indexOf("&")!==-1||equal<=0||key!=="e"||!tokenPattern.test(value)){
-  reject("链接无效或已失效");
+var parts=q?q.split("&"):[];
+var value="";
+var validQuery=!!q;
+for(var i=0;i<parts.length&&validQuery;i++){
+  var part=parts[i],partEqual=part.indexOf("=");
+  if(partEqual<=0){
+    validQuery=false;
+    break;
+  }
+  var partKey=part.slice(0,partEqual),partValue=part.slice(partEqual+1);
+  if(partKey==="e"){
+    if(value||!partValue){
+      validQuery=false;
+      break;
+    }
+    value=partValue;
+  }else if(partKey!=="from"&&partKey!=="isappinstalled"&&partKey!=="nsukey"){
+    validQuery=false;
+    break;
+  }
+}
+if(!validQuery||!value||!tokenPattern.test(value)){
+  fallbackToPickup();
   return;
 }
-var target="weixin://dl/business/?appid=wx547c3e01e5c36eae&path=pages/pickup/pickup&query="+encodeURIComponent("e="+value);
-clearAddress();
-btn.href=target;
-btn.onclick=function(event){
-  if(event&&event.preventDefault)event.preventDefault();
-  location.href=target;
-};
-try{location.href=target}catch(e){}
+var target=pickupTarget+"&query="+encodeURIComponent("e="+value);
+navigate(target);
 })();
 </script>
 </body>

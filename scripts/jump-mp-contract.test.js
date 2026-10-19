@@ -36,6 +36,10 @@ function expected(token) {
   return `weixin://dl/business/?appid=${APP_ID}&path=${PICKUP_PATH}&query=${encodeURIComponent(`e=${token}`)}`;
 }
 
+function expectedPickup() {
+  return `weixin://dl/business/?appid=${APP_ID}&path=${PICKUP_PATH}`;
+}
+
 const accepted = [
   'DLE1.dle1-k1.lz8abc.eyJ2IjoxLCJ4IjoiYWJjIn0',
   'DLE1.sender_key.1k9z.ABC_def-123',
@@ -66,13 +70,37 @@ const rejected = [
 ];
 for (const search of rejected) {
   const result = run(search);
-  assert.deepStrictEqual(result.navigations, [], search);
-  assert.strictEqual(result.elements.get('btn').style.display, 'none', search);
+  assert.deepStrictEqual(result.navigations, [expectedPickup()], search);
+  assert.strictEqual(result.elements.get('btn').href, expectedPickup(), search);
+  assert.ok(!result.navigations[0].includes('query='), search);
+  assert.ok(!result.navigations[0].includes('DLE1'), search);
 }
 
-const oversized = run(`?e=DLE1.${'a'.repeat(900)}`);
-assert.deepStrictEqual(oversized.navigations, []);
-assert.match(oversized.elements.get('msg').textContent, /800/);
+const acceptedWithWechatParams = run(`?from=singlemessage&e=${accepted[0]}&isappinstalled=0&nsukey=tracking`);
+assert.deepStrictEqual(acceptedWithWechatParams.navigations, [expected(accepted[0])]);
+assert.strictEqual(acceptedWithWechatParams.elements.get('btn').href, expected(accepted[0]));
+
+for (const search of [
+  `?e=${accepted[0]}&unknown=1`,
+  `?e=${accepted[0]}&from=singlemessage&unknown=1`,
+  `?e=${accepted[0]}&`,
+]) {
+  const result = run(search);
+  assert.deepStrictEqual(result.navigations, [expectedPickup()], search);
+  assert.ok(!result.navigations[0].includes('query='), search);
+  assert.ok(!result.navigations[0].includes('DLE1'), search);
+}
+
+const exact800 = run(`?e=DLE1.k.0.${'a'.repeat(789)}`);
+assert.strictEqual(exact800.navigations.length, 1);
+assert.ok(exact800.navigations[0].includes('query='));
+assert.ok(exact800.navigations[0].includes('DLE1.k.0.'));
+
+const oversized = run(`?e=DLE1.k.0.${'a'.repeat(790)}`);
+assert.deepStrictEqual(oversized.navigations, [expectedPickup()]);
+assert.strictEqual(oversized.elements.get('btn').href, expectedPickup());
+assert.ok(!oversized.navigations[0].includes('query='));
+assert.ok(!oversized.navigations[0].includes('DLE1'));
 
 assert.ok(!source.includes('crypto'));
 assert.ok(!source.includes('privateKey'));
@@ -80,4 +108,4 @@ assert.ok(!source.includes('analytics'));
 assert.match(source, /meta name="referrer" content="no-referrer"/);
 assert.match(source, /new Blob\(\[q\]\)\.size>800/);
 
-console.log('jump-mp strict e-only contract: ok');
+console.log('jump-mp DLE1 contract: ok');
