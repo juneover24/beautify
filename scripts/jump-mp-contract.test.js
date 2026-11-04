@@ -80,6 +80,39 @@ const acceptedWithWechatParams = run(`?from=singlemessage&e=${accepted[0]}&isapp
 assert.deepStrictEqual(acceptedWithWechatParams.navigations, [expected(accepted[0])]);
 assert.strictEqual(acceptedWithWechatParams.elements.get('btn').href, expected(accepted[0]));
 
+// 短卡密直传通道：?card=SC_xxx 原样转成取件页的 code 参数，不经过 DLE1。
+function expectedCard(card) {
+  return `weixin://dl/business/?appid=${APP_ID}&path=${PICKUP_PATH}&query=${encodeURIComponent(`code=${card}`)}`;
+}
+for (const card of ['SC_ibubXA94IXdrh6ap', 'SC_Abc12345', 'SC_a']) {
+  const result = run(`?card=${card}`);
+  assert.deepStrictEqual(result.navigations, [expectedCard(card)]);
+  assert.strictEqual(result.elements.get('btn').href, expectedCard(card));
+}
+const acceptedCardWithWechatParams = run(`?from=singlemessage&card=SC_Abc12345&isappinstalled=0&nsukey=tracking`);
+assert.deepStrictEqual(acceptedCardWithWechatParams.navigations, [expectedCard('SC_Abc12345')]);
+assert.strictEqual(acceptedCardWithWechatParams.elements.get('btn').href, expectedCard('SC_Abc12345'));
+
+for (const search of [
+  '?card=',
+  '?card=SC_',
+  `?card=SC_${'a'.repeat(17)}`,
+  '?card=gc_abc',
+  '?card=SC_ab-c',
+  '?card=SC_abc&unknown=1',
+  '?%63ard=SC_abc',
+  '?CARD=SC_abc',
+  '?card=SC_abc&card=SC_def',
+  `?card=SC_abc&e=${accepted[0]}`,
+  `?e=${accepted[0]}&card=SC_abc`,
+]) {
+  const result = run(search);
+  assert.deepStrictEqual(result.navigations, [expectedPickup()], search);
+  assert.strictEqual(result.elements.get('btn').href, expectedPickup(), search);
+  assert.ok(!result.navigations[0].includes('query='), search);
+  assert.ok(!result.navigations[0].includes('SC_'), search);
+}
+
 for (const search of [
   `?e=${accepted[0]}&unknown=1`,
   `?e=${accepted[0]}&from=singlemessage&unknown=1`,

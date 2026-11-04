@@ -66,8 +66,10 @@ if(new Blob([q]).size>800){
   return;
 }
 var tokenPattern=/^DLE1\.[A-Za-z0-9_-]{1,32}\.[0-9a-z]{1,10}\.[A-Za-z0-9_-]+$/;
+var cardPattern=/^SC_[A-Za-z0-9]{1,16}$/;
 var parts=q?q.split("&"):[];
 var value="";
+var cardValue="";
 var validQuery=!!q;
 for(var i=0;i<parts.length&&validQuery;i++){
   var part=parts[i],partEqual=part.indexOf("=");
@@ -77,17 +79,35 @@ for(var i=0;i<parts.length&&validQuery;i++){
   }
   var partKey=part.slice(0,partEqual),partValue=part.slice(partEqual+1);
   if(partKey==="e"){
-    if(value||!partValue){
+    if(value||cardValue||!partValue){
       validQuery=false;
       break;
     }
     value=partValue;
+  }else if(partKey==="card"){
+    if(cardValue||value||!partValue){
+      validQuery=false;
+      break;
+    }
+    cardValue=partValue;
   }else if(partKey!=="from"&&partKey!=="isappinstalled"&&partKey!=="nsukey"){
     validQuery=false;
     break;
   }
 }
-if(!validQuery||!value||!tokenPattern.test(value)){
+if(!validQuery||(!value&&!cardValue)){
+  fallbackToPickup();
+  return;
+}
+if(cardValue){
+  if(!cardPattern.test(cardValue)){
+    fallbackToPickup();
+    return;
+  }
+  navigate(pickupTarget+"&query="+encodeURIComponent("code="+cardValue));
+  return;
+}
+if(!tokenPattern.test(value)){
   fallbackToPickup();
   return;
 }
